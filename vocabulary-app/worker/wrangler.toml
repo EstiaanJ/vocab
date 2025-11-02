@@ -5,8 +5,15 @@ compatibility_date = "2024-01-01"
 # This is a Worker (API only), not a Workers Site
 # Static files are served by Cloudflare Pages separately
 
-# Uncomment after creating D1 database
+# Uncomment and configure after creating D1 database
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "vocabulary_db"
 # database_id = "your-database-id"
+
+# Environment variables (set via wrangler secret put or Cloudflare dashboard)
+# These should be set as secrets for production:
+# - JWT_SECRET: A secure random string used to sign/verify JWT tokens
+#   Generate with: openssl rand -hex 32
+# - REGISTRATION_SECRET: The secret required for new user registration
+#   This is what you give to people you want to allow to create accounts

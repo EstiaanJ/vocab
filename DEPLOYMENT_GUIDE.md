@@ -10,7 +10,66 @@ For Cloudflare, you need **TWO separate deployments**:
 1. **Cloudflare Pages** - for your React frontend
 2. **Cloudflare Worker** - for your API
 
-## Step 1: Deploy the Worker (API)
+## Step 1: Set Up D1 Database
+
+1. Go to Cloudflare Dashboard → **Workers & Pages** → **D1**
+2. Click **Create database**
+3. **Database name**: `vocabulary_db`
+4. Click **Create**
+5. **Note your Database ID** - you'll need this for `wrangler.toml`
+
+### Initialize Database Schema
+
+```bash
+cd vocabulary-app/worker
+npx wrangler d1 execute vocabulary_db --file=./schema.sql
+```
+
+Or using the database ID:
+```bash
+npx wrangler d1 execute YOUR_DATABASE_ID --file=./schema.sql
+```
+
+## Step 2: Set Up Authentication Secrets
+
+You need to set two secrets for authentication:
+
+### Generate JWT Secret
+```bash
+openssl rand -hex 32
+```
+Save this value - you'll need it as `JWT_SECRET`.
+
+### Set Worker Secrets
+
+**Option A: Using Wrangler CLI**
+```bash
+cd vocabulary-app/worker
+npx wrangler secret put JWT_SECRET
+# Paste your generated JWT secret
+
+npx wrangler secret put REGISTRATION_SECRET
+# Enter a secret string that you'll share with people who can create accounts
+```
+
+**Option B: Using Cloudflare Dashboard**
+1. Go to **Workers & Pages** → Your worker → **Settings** → **Variables**
+2. Scroll to **Secrets** section
+3. Add `JWT_SECRET` (use the generated value)
+4. Add `REGISTRATION_SECRET` (use your chosen registration secret)
+
+## Step 3: Deploy the Worker (API)
+
+### Update wrangler.toml
+
+Edit `vocabulary-app/worker/wrangler.toml` and uncomment/update the D1 database section:
+
+```toml
+[[d1_databases]]
+binding = "DB"
+database_name = "vocabulary_db"
+database_id = "YOUR_DATABASE_ID"
+```
 
 ### Option A: Using Cloudflare Dashboard (the dialog you saw)
 
@@ -40,7 +99,7 @@ npx wrangler deploy
 
 **Note your Worker URL** - it will be something like: `https://vocabulary-worker.YOUR_ACCOUNT.workers.dev`
 
-## Step 2: Deploy the Frontend (Pages)
+## Step 4: Deploy the Frontend (Pages)
 
 1. Go to Cloudflare Dashboard → **Workers & Pages**
 2. Click **Create application** → **Pages**
@@ -54,7 +113,7 @@ npx wrangler deploy
 - **Build output directory**: `dist` (Pages should auto-detect this)
 - Click **Save and Deploy**
 
-## Step 3: Connect Frontend to Worker
+## Step 5: Connect Frontend to Worker
 
 After both are deployed:
 
@@ -66,13 +125,19 @@ After both are deployed:
 3. Click **Save**
 4. Trigger a new deployment (push a commit or redeploy)
 
-## Step 4: Update Frontend API URL (if needed)
+## Step 6: Update Frontend API URL (if needed)
 
-Make sure your frontend code uses the environment variable. Check `vocabulary-app/frontend/src/App.tsx` - it should use:
+The frontend uses `/api` as the default base path, which works for both local development (proxied to worker) and production. If your worker is at a different path, you can set the `VITE_API_BASE` environment variable in Pages.
 
-```typescript
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8787/api';
-```
+## Authentication
+
+The app now requires users to log in:
+
+- **Registration**: Users need a registration secret (set as `REGISTRATION_SECRET`) to create accounts
+- **Login**: Username and password only (no email required)
+- **Progress Tracking**: User progress for each word is automatically tracked
+- **Passwords**: Stored as PBKDF2 hashes (never in plaintext)
+- **Sessions**: JWT tokens stored in browser localStorage (expires after 7 days)
 
 ## Local Development
 
@@ -88,11 +153,27 @@ npm run dev
 ```bash
 cd vocabulary-app/worker
 npm install
+# Set up secrets for local development
+npx wrangler secret put JWT_SECRET
+npx wrangler secret put REGISTRATION_SECRET
+# Run dev server
 npm run dev
 # Runs on http://localhost:8787
 ```
 
 The frontend will call the worker API at `http://localhost:8787/api` in development.
+
+### Local Database Setup
+
+For local development, you'll need to create a local D1 database:
+
+```bash
+cd vocabulary-app/worker
+npx wrangler d1 create vocabulary_db --local
+npx wrangler d1 execute vocabulary_db --local --file=./schema.sql
+```
+
+Update `wrangler.toml` to use local database for development, or use `--remote` flag when running dev.
 
 ## That's It!
 

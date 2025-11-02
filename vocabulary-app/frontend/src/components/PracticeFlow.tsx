@@ -3,15 +3,17 @@ import type { Word } from '../../../shared/types';
 import { WordRecognition } from './WordRecognition';
 import { HowToUse } from './HowToUse';
 import { PickSynonymTest } from './PickSynonymTest';
+import { trackProgress } from '../api';
 
 type FlowState = 'recognition' | 'howToUse' | 'synonymTest' | 'completed';
 
 interface PracticeFlowProps {
   words: Word[];
   onComplete: () => void;
+  token: string;
 }
 
-export function PracticeFlow({ words, onComplete }: PracticeFlowProps) {
+export function PracticeFlow({ words, onComplete, token }: PracticeFlowProps) {
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [flowState, setFlowState] = useState<FlowState>('recognition');
 
@@ -22,7 +24,13 @@ export function PracticeFlow({ words, onComplete }: PracticeFlowProps) {
     setFlowState('synonymTest');
   };
 
-  const handleDontKnow = () => {
+  const handleDontKnow = async () => {
+    // Track that user didn't know the word (counts as incorrect for recognition)
+    try {
+      await trackProgress(token, currentWord.id, false);
+    } catch (error) {
+      console.error('Failed to track progress:', error);
+    }
     setFlowState('howToUse');
   };
 
@@ -30,11 +38,23 @@ export function PracticeFlow({ words, onComplete }: PracticeFlowProps) {
     moveToNextWord();
   };
 
-  const handleSynonymTestSuccess = () => {
+  const handleSynonymTestSuccess = async () => {
+    // Track correct answer
+    try {
+      await trackProgress(token, currentWord.id, true);
+    } catch (error) {
+      console.error('Failed to track progress:', error);
+    }
     moveToNextWord();
   };
 
-  const handleSynonymTestFail = () => {
+  const handleSynonymTestFail = async () => {
+    // Track incorrect answer
+    try {
+      await trackProgress(token, currentWord.id, false);
+    } catch (error) {
+      console.error('Failed to track progress:', error);
+    }
     setFlowState('howToUse');
   };
 
