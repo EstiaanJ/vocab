@@ -1,4 +1,4 @@
-import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
+import { useState, useEffect, createContext, useContext, type ReactNode } from 'react';
 import { getCurrentUser } from './api';
 import type { User, AuthResponse } from '../../shared/types';
 
