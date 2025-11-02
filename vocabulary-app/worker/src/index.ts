@@ -6,6 +6,9 @@ type Bindings = {
   DB: D1Database;
   JWT_SECRET: string;
   REGISTRATION_SECRET: string;
+  CF_ACCESS_CLIENT_ID?: string;
+  CF_ACCESS_CLIENT_SECRET?: string;
+  GAME_API_BASE?: string;
 };
 
 type Variables = {
@@ -16,6 +19,46 @@ type Variables = {
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 app.use('/*', cors());
+
+async function fetchFromBackend(
+  c: { env: Bindings },
+  path: string,
+  init?: RequestInit
+) {
+  const backendBase = c.env.GAME_API_BASE;
+  if (!backendBase) {
+    console.warn('GAME_API_BASE not set, defaulting to http://localhost:8080');
+  }
+
+  const headers = new Headers(init?.headers || {});
+  if (c.env.CF_ACCESS_CLIENT_ID && c.env.CF_ACCESS_CLIENT_SECRET) {
+    headers.set('CF-Access-Client-Id', c.env.CF_ACCESS_CLIENT_ID);
+    headers.set('CF-Access-Client-Secret', c.env.CF_ACCESS_CLIENT_SECRET);
+  } else {
+    console.warn('CF Access service token not configured; forwarding request without Access headers');
+  }
+
+  const base = (backendBase || 'http://localhost:8080').replace(/\/$/, '');
+  const url = `${base}/${path.replace(/^\//, '')}`;
+
+  const requestInit: RequestInit = {
+    ...init,
+    headers,
+  };
+
+  const response = await fetch(url, requestInit);
+  if (!response.ok) {
+    const body = await response.text();
+    console.error('Backend request failed', {
+      status: response.status,
+      statusText: response.statusText,
+      body,
+    });
+    throw new Error(`Backend request failed with status ${response.status}`);
+  }
+
+  return response;
+}
 
 // Middleware to verify JWT token
 async function authMiddleware(c: any, next: any) {
@@ -224,88 +267,30 @@ app.get('/api/auth/me', authMiddleware, async (c) => {
   return c.json({ user: { id: userId, username } });
 });
 
-// Track word progress
-app.post('/api/progress', authMiddleware, async (c) => {
+// Proxy game data through the Worker so that backend stays behind Access
+app.get('/api/game/words', authMiddleware, async (c) => {
   try {
-    const userId = c.get('userId');
-    const { wordId, isCorrect } = await c.req.json();
-
-    if (wordId === undefined || isCorrect === undefined) {
-      return c.json({ error: 'wordId and isCorrect are required' }, 400);
-    }
-
-    // Check if progress record exists
-    const existing = await c.env.DB.prepare(
-      'SELECT id, correct_count, incorrect_count FROM user_word_progress WHERE user_id = ? AND word_id = ?'
-    ).bind(userId, wordId).first<{
-      id: number;
-      correct_count: number;
-      incorrect_count: number;
-    }>();
-
-    const now = Math.floor(Date.now() / 1000);
-
-    if (existing) {
-      // Update existing progress
-      if (isCorrect) {
-        await c.env.DB.prepare(
-          'UPDATE user_word_progress SET correct_count = correct_count + 1, last_practiced_at = ? WHERE id = ?'
-        ).bind(now, existing.id).run();
-      } else {
-        await c.env.DB.prepare(
-          'UPDATE user_word_progress SET incorrect_count = incorrect_count + 1, last_practiced_at = ? WHERE id = ?'
-        ).bind(now, existing.id).run();
-      }
-    } else {
-      // Create new progress record
-      if (isCorrect) {
-        await c.env.DB.prepare(
-          'INSERT INTO user_word_progress (user_id, word_id, correct_count, incorrect_count, last_practiced_at) VALUES (?, ?, 1, 0, ?)'
-        ).bind(userId, wordId, now).run();
-      } else {
-        await c.env.DB.prepare(
-          'INSERT INTO user_word_progress (user_id, word_id, correct_count, incorrect_count, last_practiced_at) VALUES (?, ?, 0, 1, ?)'
-        ).bind(userId, wordId, now).run();
-      }
-    }
-
-    return c.json({ success: true });
+    const response = await fetchFromBackend(c, '/words');
+    const words = await response.json();
+    return c.json(words);
   } catch (error) {
-    return c.json({ error: 'Internal server error' }, 500);
+    console.error('Failed to fetch words from backend', error);
+    return c.json({ error: 'Failed to fetch words from backend' }, 502);
   }
 });
 
-// Get user progress for words
-app.get('/api/progress', authMiddleware, async (c) => {
+app.get('/api/game/words/:id', authMiddleware, async (c) => {
+  const { id } = c.req.param();
   try {
-    const userId = c.get('userId');
-    const wordIds = c.req.query('wordIds');
-
-    if (!wordIds) {
-      return c.json({ error: 'wordIds query parameter is required' }, 400);
-    }
-
-    const ids = wordIds.split(',').map(Number).filter((id: number) => !isNaN(id));
-
-    if (ids.length === 0) {
-      return c.json({ progress: [] });
-    }
-
-    const placeholders = ids.map(() => '?').join(',');
-    const progress = await c.env.DB.prepare(
-      `SELECT word_id, correct_count, incorrect_count, last_practiced_at FROM user_word_progress WHERE user_id = ? AND word_id IN (${placeholders})`
-    ).bind(userId, ...ids).all<{
-      word_id: number;
-      correct_count: number;
-      incorrect_count: number;
-      last_practiced_at: number | null;
-    }>();
-
-    return c.json({ progress: progress.results || [] });
+    const response = await fetchFromBackend(c, `/words/${id}`);
+    const word = await response.json();
+    return c.json(word);
   } catch (error) {
-    return c.json({ error: 'Internal server error' }, 500);
+    console.error(`Failed to fetch word ${id} from backend`, error);
+    return c.json({ error: 'Failed to fetch word from backend' }, 502);
   }
 });
+
 
 // Test endpoint
 app.get('/api/test', (c) => {

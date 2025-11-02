@@ -1,4 +1,4 @@
-import type { AuthResponse, User, WordProgress } from '../../shared/types';
+import type { AuthResponse, User, Word } from '../../shared/types';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
@@ -104,42 +104,17 @@ export async function getCurrentUser(token: string): Promise<{ user: User }> {
   return response.json();
 }
 
-export async function trackProgress(
-  token: string,
-  wordId: number,
-  isCorrect: boolean
-): Promise<void> {
-  const response = await fetch(`${API_BASE}/progress`, {
-    method: 'POST',
+// Get words from Rust backend
+export async function getWords(token: string): Promise<Word[]> {
+  const response = await fetch(`${API_BASE}/game/words`, {
     headers: {
-      'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ wordId, isCorrect }),
   });
 
   if (!response.ok) {
-    throw new Error('Failed to track progress');
-  }
-}
-
-export async function getProgress(
-  token: string,
-  wordIds: number[]
-): Promise<{ progress: WordProgress[] }> {
-  const response = await fetch(
-    `${API_BASE}/progress?wordIds=${wordIds.join(',')}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error('Failed to get progress');
+    throw new Error('Failed to fetch words');
   }
 
   return response.json();
 }
-

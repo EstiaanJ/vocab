@@ -17,10 +17,3 @@ export interface AuthResponse {
   token: string;
   user: User;
 }
-
-export interface WordProgress {
-  word_id: number;
-  correct_count: number;
-  incorrect_count: number;
-  last_practiced_at: number | null;
-}
