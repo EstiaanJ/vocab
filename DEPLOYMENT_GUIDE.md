@@ -115,19 +115,32 @@ npx wrangler deploy
 
 ## Step 5: Connect Frontend to Worker
 
-After both are deployed:
+After both are deployed, you need to configure the frontend to call your Worker API:
 
-1. Go to your **Pages** project → **Settings** → **Environment Variables**
-2. Add variable:
-   - **Name**: `VITE_API_URL`
+**Option A: Set Environment Variable (Recommended)**
+
+1. Find your Worker URL: Go to **Workers & Pages** → Your Worker → Copy the URL (e.g., `https://vocabulary-worker.YOUR_ACCOUNT.workers.dev`)
+2. Go to your **Pages** project → **Settings** → **Environment Variables**
+3. Add variable:
+   - **Name**: `VITE_API_BASE`
    - **Value**: `https://vocabulary-worker.YOUR_ACCOUNT.workers.dev/api`
    - Apply to: **Production** and **Preview**
-3. Click **Save**
-4. Trigger a new deployment (push a commit or redeploy)
+4. Click **Save**
+5. **IMPORTANT: Redeploy required!** Vite environment variables are baked into the build at compile time, so you MUST trigger a new deployment:
+   - Go to **Deployments** tab
+   - Click **Retry deployment** on the latest deployment, OR
+   - Push a new commit to trigger automatic deployment
+6. Wait for the new deployment to complete, then refresh your site
 
-## Step 6: Update Frontend API URL (if needed)
+**Option B: Use Cloudflare Functions Integration (Alternative)**
 
-The frontend uses `/api` as the default base path, which works for both local development (proxied to worker) and production. If your worker is at a different path, you can set the `VITE_API_BASE` environment variable in Pages.
+If you want to keep using relative `/api` paths, you can set up Functions integration to automatically route `/api/*` requests from Pages to your Worker. However, the environment variable approach above is simpler.
+
+## Step 6: Verify Setup
+
+After setting the environment variable and redeploying:
+- Check that `API_BASE` in your browser console shows your Worker URL (not just `/api`)
+- Try registering a user - it should now hit your Worker endpoint
 
 ## Authentication
 
