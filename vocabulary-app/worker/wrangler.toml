@@ -6,10 +6,10 @@ compatibility_date = "2024-01-01"
 # Static files are served by Cloudflare Pages separately
 
 # Uncomment and configure after creating D1 database
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "vocabulary_db"
-# database_id = "your-database-id"
+[[d1_databases]]
+binding = "DB"
+database_name = "vocabulary_db"
+database_id = "9ecb513f-2d14-4b03-9ebb-d94d99ed515f"
 
 # Environment variables (set via wrangler secret put or Cloudflare dashboard)
 # These should be set as secrets for production:
