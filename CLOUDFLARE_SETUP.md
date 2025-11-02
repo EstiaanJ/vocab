@@ -8,8 +8,8 @@ When setting up in the Cloudflare dashboard:
 - **Project name**: `vocab`
 - **Root directory**: `vocabulary-app/frontend`
 - **Build command**: `npm install && npm run build`
-- **Build output directory**: `dist`
-- **Deploy command**: *(leave empty)*
+- **Build output directory**: *(Not shown in UI - Pages auto-detects `dist` from Vite)*
+- **Deploy command**: `./deploy.sh` (or `echo "Deploy complete"` - just needs to be a valid command)
 
 ### Environment Variables (in Pages settings)
 
