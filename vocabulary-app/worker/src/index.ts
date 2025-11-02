@@ -41,7 +41,34 @@ async function authMiddleware(c: any, next: any) {
 // Register new user
 app.post('/api/auth/register', async (c) => {
   try {
-    const { username, password, secret } = await c.req.json();
+    console.log('Register endpoint called');
+    
+    // Check if environment variables are set
+    if (!c.env.REGISTRATION_SECRET) {
+      console.error('REGISTRATION_SECRET not set');
+      return c.json({ error: 'Server configuration error' }, 500);
+    }
+    
+    if (!c.env.JWT_SECRET) {
+      console.error('JWT_SECRET not set');
+      return c.json({ error: 'Server configuration error' }, 500);
+    }
+    
+    if (!c.env.DB) {
+      console.error('DB binding not available');
+      return c.json({ error: 'Database not available' }, 500);
+    }
+
+    let body;
+    try {
+      body = await c.req.json();
+    } catch (parseError) {
+      console.error('Failed to parse request body:', parseError);
+      return c.json({ error: 'Invalid request body' }, 400);
+    }
+
+    const { username, password, secret } = body;
+    console.log('Register request:', { username, hasPassword: !!password, hasSecret: !!secret });
 
     if (!username || !password || !secret) {
       return c.json({ error: 'Username, password, and secret are required' }, 400);
@@ -49,76 +76,143 @@ app.post('/api/auth/register', async (c) => {
 
     // Verify registration secret
     if (secret !== c.env.REGISTRATION_SECRET) {
+      console.log('Invalid registration secret provided');
       return c.json({ error: 'Invalid registration secret' }, 403);
     }
 
     // Check if username already exists
-    const existingUser = await c.env.DB.prepare(
-      'SELECT id FROM users WHERE username = ?'
-    ).bind(username).first();
+    let existingUser;
+    try {
+      existingUser = await c.env.DB.prepare(
+        'SELECT id FROM users WHERE username = ?'
+      ).bind(username).first();
+    } catch (dbError) {
+      console.error('Database error checking existing user:', dbError);
+      return c.json({ error: 'Database error' }, 500);
+    }
 
     if (existingUser) {
       return c.json({ error: 'Username already taken' }, 409);
     }
 
     // Hash password
-    const passwordHash = await hashPassword(password);
+    let passwordHash;
+    try {
+      passwordHash = await hashPassword(password);
+    } catch (hashError) {
+      console.error('Password hashing error:', hashError);
+      return c.json({ error: 'Failed to process password' }, 500);
+    }
 
     // Create user
-    const result = await c.env.DB.prepare(
-      'INSERT INTO users (username, password_hash) VALUES (?, ?)'
-    ).bind(username, passwordHash).run();
+    let result;
+    try {
+      result = await c.env.DB.prepare(
+        'INSERT INTO users (username, password_hash) VALUES (?, ?)'
+      ).bind(username, passwordHash).run();
+    } catch (dbError) {
+      console.error('Database error creating user:', dbError);
+      return c.json({ error: 'Failed to create user' }, 500);
+    }
 
     if (!result.success) {
+      console.error('User creation failed:', result);
       return c.json({ error: 'Failed to create user' }, 500);
     }
 
     const userId = result.meta.last_row_id;
+    console.log('User created successfully:', userId);
 
     // Generate JWT token
-    const token = await generateJWT(userId, username, c.env.JWT_SECRET);
+    let token;
+    try {
+      token = await generateJWT(userId, username, c.env.JWT_SECRET);
+    } catch (jwtError) {
+      console.error('JWT generation error:', jwtError);
+      return c.json({ error: 'Failed to create session' }, 500);
+    }
 
     return c.json({ token, user: { id: userId, username } });
   } catch (error) {
-    return c.json({ error: 'Internal server error' }, 500);
+    console.error('Unexpected error in register endpoint:', error);
+    return c.json({ error: 'Internal server error', details: error instanceof Error ? error.message : String(error) }, 500);
   }
 });
 
 // Login
 app.post('/api/auth/login', async (c) => {
   try {
-    const { username, password } = await c.req.json();
+    console.log('Login endpoint called');
+    
+    if (!c.env.DB) {
+      console.error('DB binding not available');
+      return c.json({ error: 'Database not available' }, 500);
+    }
+    
+    if (!c.env.JWT_SECRET) {
+      console.error('JWT_SECRET not set');
+      return c.json({ error: 'Server configuration error' }, 500);
+    }
+
+    let body;
+    try {
+      body = await c.req.json();
+    } catch (parseError) {
+      console.error('Failed to parse request body:', parseError);
+      return c.json({ error: 'Invalid request body' }, 400);
+    }
+
+    const { username, password } = body;
 
     if (!username || !password) {
       return c.json({ error: 'Username and password are required' }, 400);
     }
 
     // Get user from database
-    const user = await c.env.DB.prepare(
-      'SELECT id, username, password_hash FROM users WHERE username = ?'
-    ).bind(username).first<{
-      id: number;
-      username: string;
-      password_hash: string;
-    }>();
+    let user;
+    try {
+      user = await c.env.DB.prepare(
+        'SELECT id, username, password_hash FROM users WHERE username = ?'
+      ).bind(username).first<{
+        id: number;
+        username: string;
+        password_hash: string;
+      }>();
+    } catch (dbError) {
+      console.error('Database error during login:', dbError);
+      return c.json({ error: 'Database error' }, 500);
+    }
 
     if (!user) {
       return c.json({ error: 'Invalid username or password' }, 401);
     }
 
     // Verify password
-    const isValid = await verifyPassword(password, user.password_hash);
+    let isValid;
+    try {
+      isValid = await verifyPassword(password, user.password_hash);
+    } catch (verifyError) {
+      console.error('Password verification error:', verifyError);
+      return c.json({ error: 'Failed to verify password' }, 500);
+    }
 
     if (!isValid) {
       return c.json({ error: 'Invalid username or password' }, 401);
     }
 
     // Generate JWT token
-    const token = await generateJWT(user.id, user.username, c.env.JWT_SECRET);
+    let token;
+    try {
+      token = await generateJWT(user.id, user.username, c.env.JWT_SECRET);
+    } catch (jwtError) {
+      console.error('JWT generation error:', jwtError);
+      return c.json({ error: 'Failed to create session' }, 500);
+    }
 
     return c.json({ token, user: { id: user.id, username: user.username } });
   } catch (error) {
-    return c.json({ error: 'Internal server error' }, 500);
+    console.error('Unexpected error in login endpoint:', error);
+    return c.json({ error: 'Internal server error', details: error instanceof Error ? error.message : String(error) }, 500);
   }
 });
 
