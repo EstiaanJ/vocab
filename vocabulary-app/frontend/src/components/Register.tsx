@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { register } from '../api';
-import type { AuthResponse } from '../../shared/types';
+import type { AuthResponse } from '../../../shared/types';
 
 interface RegisterProps {
   onRegister: (auth: AuthResponse) => void;

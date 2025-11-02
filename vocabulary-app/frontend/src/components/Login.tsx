@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { login } from '../api';
-import type { AuthResponse } from '../../shared/types';
+import type { AuthResponse } from '../../../shared/types';
 
 interface LoginProps {
   onLogin: (auth: AuthResponse) => void;
