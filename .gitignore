@@ -1,0 +1,82 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+dist-ssr/
+**/dist-ssr/
+.wrangler/
+**/.wrangler/
+.wrangler-state/
+**/.wrangler-state/
+.vercel/
+out/
+.next/
+build/
+**/build/
+
+# Environment variables (NEVER commit secrets!)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs
+*.log
+logs/
+**/*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+**/.DS_Store
+
+# Editor directories and files
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# TypeScript
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Temporary files
+.tmp/
+tmp/
+temp/
+*.tmp
+
+# Cloudflare specific
+.wrangler/
+wrangler.toml.local
+.dev.vars
+
+# Package manager lock files (optional - some teams commit these, some don't)
+# Uncomment if you want to exclude lock files:
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+

@@ -1,0 +1,14 @@
+name = "vocabulary-worker"
+main = "src/index.ts"
+compatibility_date = "2024-01-01"
+
+# Serve static assets from frontend build (for local development)
+# In production, Cloudflare Pages will serve the frontend
+[site]
+bucket = "../frontend/dist"
+
+# Uncomment after creating D1 database
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "vocabulary_db"
+# database_id = "your-database-id"
