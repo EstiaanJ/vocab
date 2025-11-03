@@ -63,6 +63,16 @@ fn get_words_data() -> Vec<Word> {
             ],
             correct_synonym: "Fortune".to_string(),
         },
+        Word {
+            id: 4,
+            word: "Eye".to_string(),
+            definition: "The bodily organ responsible for sight".to_string(),
+            usage_example: "He looked into her eyes.".to_string(),
+            synonyms: vec![
+                "Oculus".to_string(),
+            ],
+            correct_synonym: "Oculus".to_string(),
+        },
     ]
 }
 
