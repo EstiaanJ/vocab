@@ -31,11 +31,16 @@ async function fetchFromBackend(
   }
 
   const headers = new Headers(init?.headers || {});
-  if (c.env.CF_ACCESS_CLIENT_ID && c.env.CF_ACCESS_CLIENT_SECRET) {
-    headers.set('CF-Access-Client-Id', c.env.CF_ACCESS_CLIENT_ID);
-    headers.set('CF-Access-Client-Secret', c.env.CF_ACCESS_CLIENT_SECRET);
+  const hasAccessHeaders = Boolean(
+    c.env.CF_ACCESS_CLIENT_ID && c.env.CF_ACCESS_CLIENT_SECRET
+  );
+  if (hasAccessHeaders) {
+    headers.set('CF-Access-Client-Id', c.env.CF_ACCESS_CLIENT_ID!);
+    headers.set('CF-Access-Client-Secret', c.env.CF_ACCESS_CLIENT_SECRET!);
   } else {
-    console.warn('CF Access service token not configured; forwarding request without Access headers');
+    console.warn(
+      'CF Access service token not configured; forwarding request without Access headers'
+    );
   }
 
   const base = (backendBase || 'http://localhost:8080').replace(/\/$/, '');
@@ -46,15 +51,25 @@ async function fetchFromBackend(
     headers,
   };
 
+  console.log('Proxying backend request', {
+    url,
+    method: requestInit.method || 'GET',
+    hasAccessHeaders,
+  });
+
   const response = await fetch(url, requestInit);
+  const preview = await response.clone().text();
+
+  console.log('Backend response', {
+    status: response.status,
+    statusText: response.statusText,
+    bodyPreview: preview.slice(0, 200),
+  });
+
   if (!response.ok) {
-    const body = await response.text();
-    console.error('Backend request failed', {
-      status: response.status,
-      statusText: response.statusText,
-      body,
-    });
-    throw new Error(`Backend request failed with status ${response.status}`);
+    throw new Error(
+      `Backend request failed with status ${response.status} ${response.statusText}`
+    );
   }
 
   return response;
