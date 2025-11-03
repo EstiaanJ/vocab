@@ -1,48 +1,54 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { Word } from '../../shared/types';
 import { PracticeFlow } from './components/PracticeFlow';
 import { Login } from './components/Login';
 import { Register } from './components/Register';
 import { useAuth } from './useAuth';
+import { getWords } from './api';
 import './App.css';
-
-// Sample words for practice - in a real app, these would come from an API
-const SAMPLE_WORDS: Word[] = [
-  {
-    id: 1,
-    word: 'Ephemeral',
-    definition: 'Lasting for a very short time; transient',
-    usageExample: 'The beauty of the cherry blossoms is ephemeral, lasting only a few weeks each spring.',
-    synonyms: ['Temporary', 'Fleeting', 'Transient', 'Momentary'],
-    correctSynonym: 'Fleeting'
-  },
-  {
-    id: 2,
-    word: 'Eloquent',
-    definition: 'Fluent or persuasive in speaking or writing',
-    usageExample: 'The speaker gave an eloquent speech that moved the entire audience to tears.',
-    synonyms: ['Articulate', 'Expressive', 'Fluent', 'Persuasive'],
-    correctSynonym: 'Articulate'
-  },
-  {
-    id: 3,
-    word: 'Serendipity',
-    definition: 'The occurrence of pleasant events by chance',
-    usageExample: 'Finding my lost ring in the park was pure serendipity.',
-    synonyms: ['Luck', 'Fortune', 'Chance', 'Coincidence'],
-    correctSynonym: 'Fortune'
-  }
-];
 
 function App() {
   const { user, token, login, logout, loading } = useAuth();
   const [isPracticing, setIsPracticing] = useState(false);
   const [showRegister, setShowRegister] = useState(false);
+  const [words, setWords] = useState<Word[]>([]);
+  const [wordsLoading, setWordsLoading] = useState(true);
+  const [wordsError, setWordsError] = useState<string | null>(null);
 
-  if (loading) {
+  useEffect(() => {
+    if (user && token) {
+      setWordsLoading(true);
+      setWordsError(null);
+      // Fetch words when user is logged in
+      getWords(token)
+        .then((fetchedWords) => {
+          setWords(fetchedWords);
+          setWordsLoading(false);
+        })
+        .catch((error) => {
+          console.error('Failed to fetch words:', error);
+          setWordsError(error.message || 'Failed to load words');
+          setWordsLoading(false);
+        });
+    }
+  }, [user, token]);
+
+  if (loading || (user && wordsLoading)) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem 2rem' }}>
         <p>Loading...</p>
+      </div>
+    );
+  }
+
+  if (user && wordsError) {
+    return (
+      <div style={{ textAlign: 'center', padding: '4rem 2rem' }}>
+        <h2 style={{ color: '#f44336', marginBottom: '1rem' }}>Error</h2>
+        <p style={{ color: '#666' }}>{wordsError}</p>
+        <p style={{ color: '#666', marginTop: '1rem', fontSize: '0.9rem' }}>
+          Make sure the Cloudflare tunnel is running and the Worker secrets are configured.
+        </p>
       </div>
     );
   }
@@ -101,7 +107,7 @@ function App() {
             Logout
           </button>
         </div>
-        <PracticeFlow words={SAMPLE_WORDS} onComplete={handlePracticeComplete} token={token!} />
+        <PracticeFlow words={words} onComplete={handlePracticeComplete} />
       </div>
     );
   }
@@ -138,7 +144,7 @@ function App() {
         Vocabulary Practice
       </h1>
       <p style={{ fontSize: '1.2rem', color: '#666', marginBottom: '3rem' }}>
-        Practice {SAMPLE_WORDS.length} words to improve your vocabulary
+        Practice {words.length} words to improve your vocabulary
       </p>
       <button
         onClick={handleStartPractice}
@@ -160,9 +166,14 @@ function App() {
         onMouseOut={(e) => {
           e.currentTarget.style.transform = 'scale(1)';
         }}
-      >
-        Start Practice
-      </button>
+        >
+          Start Practice
+        </button>
+        {words.length === 0 && (
+          <p style={{ marginTop: '1rem', color: '#f44336' }}>
+            No words available. Please check the backend connection.
+          </p>
+        )}
     </div>
   );
 }

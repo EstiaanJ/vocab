@@ -17,6 +17,23 @@ database_id = "9ecb513f-2d14-4b03-9ebb-d94d99ed515f"
 #   Generate with: openssl rand -hex 32
 # - REGISTRATION_SECRET: The secret required for new user registration
 #   This is what you give to people you want to allow to create accounts
+# - CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET: Cloudflare Access service token values
+# Non-secret variables:
+# - GAME_API_BASE: Base URL for the Rust backend (defaults to http://localhost:8080 for local dev)
+
+[vars]
+GAME_API_BASE = "http://localhost:8080"
+
+[env.production]
+name = "vocabulary-worker"
+
+[env.production.vars]
+GAME_API_BASE = "https://api.ejvr.xyz"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "vocabulary_db"
+database_id = "9ecb513f-2d14-4b03-9ebb-d94d99ed515f" 
 [observability]
 enabled = true
 head_sampling_rate = 1

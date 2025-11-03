@@ -3,17 +3,15 @@ import type { Word } from '../../../shared/types';
 import { WordRecognition } from './WordRecognition';
 import { HowToUse } from './HowToUse';
 import { PickSynonymTest } from './PickSynonymTest';
-import { trackProgress } from '../api';
 
 type FlowState = 'recognition' | 'howToUse' | 'synonymTest' | 'completed';
 
 interface PracticeFlowProps {
   words: Word[];
   onComplete: () => void;
-  token: string;
 }
 
-export function PracticeFlow({ words, onComplete, token }: PracticeFlowProps) {
+export function PracticeFlow({ words, onComplete }: PracticeFlowProps) {
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [flowState, setFlowState] = useState<FlowState>('recognition');
 
@@ -24,13 +22,7 @@ export function PracticeFlow({ words, onComplete, token }: PracticeFlowProps) {
     setFlowState('synonymTest');
   };
 
-  const handleDontKnow = async () => {
-    // Track that user didn't know the word (counts as incorrect for recognition)
-    try {
-      await trackProgress(token, currentWord.id, false);
-    } catch (error) {
-      console.error('Failed to track progress:', error);
-    }
+  const handleDontKnow = () => {
     setFlowState('howToUse');
   };
 
@@ -38,23 +30,11 @@ export function PracticeFlow({ words, onComplete, token }: PracticeFlowProps) {
     moveToNextWord();
   };
 
-  const handleSynonymTestSuccess = async () => {
-    // Track correct answer
-    try {
-      await trackProgress(token, currentWord.id, true);
-    } catch (error) {
-      console.error('Failed to track progress:', error);
-    }
+  const handleSynonymTestSuccess = () => {
     moveToNextWord();
   };
 
-  const handleSynonymTestFail = async () => {
-    // Track incorrect answer
-    try {
-      await trackProgress(token, currentWord.id, false);
-    } catch (error) {
-      console.error('Failed to track progress:', error);
-    }
+  const handleSynonymTestFail = () => {
     setFlowState('howToUse');
   };
 
@@ -114,4 +94,3 @@ export function PracticeFlow({ words, onComplete, token }: PracticeFlowProps) {
     </div>
   );
 }
-
